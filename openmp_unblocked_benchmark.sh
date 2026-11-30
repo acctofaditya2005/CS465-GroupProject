@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 set -euo pipefail
 export LC_ALL=C
 
@@ -6,6 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")"
 TRIALS="${1:-20}"
 WARMUPS="${2:-1}"
 THREAD_COUNTS=(1 2 4 8 16)
+MATRIX_SIZE="${N:-1024}"
 SOURCE="openmp_unblocked.c"
 EXECUTABLE="./openmp_unblocked"
 CSV="openmp_unblocked_results.csv"
@@ -16,8 +18,13 @@ if ! [[ "$TRIALS" =~ ^[1-9][0-9]*$ && "$WARMUPS" =~ ^[0-9]+$ ]]; then
     exit 1
 fi
 
-if [[ "$NODE" != "zeus-1" ]]; then
-    echo "WARNING: Running on $NODE, not zeus-1." >&2
+if ! [[ "$MATRIX_SIZE" =~ ^[1-9][0-9]*$ ]]; then
+    echo "N must be a positive integer." >&2
+    exit 1
+fi
+
+if [[ "$NODE" != "zeus-1" && "$NODE" != "zeus-2" ]]; then
+    echo "WARNING: Running on $NODE, not zeus-1 or zeus-2." >&2
 fi
 
 if [[ ! -f "$SOURCE" ]]; then
@@ -25,10 +32,10 @@ if [[ ! -f "$SOURCE" ]]; then
     exit 1
 fi
 
-echo "Compiling $SOURCE with -O0 and OpenMP (without -g)..."
-make -B openmp_unblocked
+echo "Compiling $SOURCE with -O0 and OpenMP (matrix size ${MATRIX_SIZE}x${MATRIX_SIZE})..."
+make -B N="$MATRIX_SIZE" openmp_unblocked
 
-# These correctness checks are separate from the measured benchmark trials.
+# Correctness checks are separate from measured benchmark trials.
 for threads in "${THREAD_COUNTS[@]}"; do
     echo "Checking correctness with $threads thread(s)..."
     verify_output="$("$EXECUTABLE" "$threads" --verify)"
@@ -40,7 +47,6 @@ for threads in "${THREAD_COUNTS[@]}"; do
 done
 echo "Correctness verification passed for every thread count."
 
-echo "Performing $WARMUPS warm-up run(s) per thread count..."
 for threads in "${THREAD_COUNTS[@]}"; do
     for ((w=1; w<=WARMUPS; w++)); do
         "$EXECUTABLE" "$threads" >/dev/null
@@ -53,7 +59,7 @@ expected_checksum=""
 
 echo "Starting $TRIALS measured trial(s) per thread count on $NODE..."
 for ((trial=1; trial<=TRIALS; trial++)); do
-    # Randomize thread-count order each round to reduce order-related bias.
+    # Randomize thread-count order within each round to reduce order-related bias.
     order=("${THREAD_COUNTS[@]}")
     for ((i=${#order[@]}-1; i>0; i--)); do
         j=$((RANDOM % (i+1)))
@@ -70,7 +76,7 @@ for ((trial=1; trial<=TRIALS; trial++)); do
 
         if [[ "$actual_threads" != "$threads" ||
               ! "$seconds" =~ ^[0-9]+([.][0-9]+)?$ ||
-              -z "$checksum" ]]; then
+              ! "$checksum" =~ ^[0-9]+$ ]]; then
             echo "$output" >&2
             echo "ERROR: Could not parse benchmark output." >&2
             exit 1
