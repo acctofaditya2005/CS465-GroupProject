@@ -1,0 +1,11 @@
+version,N,threads,block,reps,avg_s,min_s,correct
+omp_static,1024,1,-,20,7.703556,7.632453,yes
+omp_tiled,1024,1,8,20,5.579817,5.567920,yes
+omp_static,1024,2,-,20,3.737231,3.727874,yes
+omp_tiled,1024,2,8,20,2.791632,2.783775,yes
+omp_static,1024,4,-,20,1.969038,1.963289,yes
+omp_tiled,1024,4,8,20,1.401019,1.396260,yes
+omp_static,1024,8,-,20,0.991191,0.984919,yes
+omp_tiled,1024,8,8,20,0.714668,0.699337,yes
+omp_static,1024,16,-,20,0.930824,0.730879,yes
+omp_tiled,1024,16,8,20,0.566127,0.531940,yes
